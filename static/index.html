@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube 다운로더</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f0f;
+    --card: #1c1c1e;
+    --card2: #2a2a2d;
+    --accent: #ff3b30;
+    --accent2: #ff5e54;
+    --text: #f5f5f7;
+    --muted: #9a9a9f;
+    --border: #38383c;
+  }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, #1d1d20 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px 64px;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 22px; font-weight: 700; margin-bottom: 6px;
+  }
+  .logo svg { width: 30px; height: 30px; }
+  .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+
+  .card {
+    width: 100%; max-width: 560px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+  }
+
+  .input-row { display: flex; gap: 10px; }
+  input[type="text"] {
+    flex: 1;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+
+  button {
+    border: none; cursor: pointer; font-weight: 600;
+    transition: transform .08s, opacity .15s, background .15s;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+
+  .btn-fetch {
+    background: var(--card2); color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 0 18px; font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .info {
+    display: none;
+    margin-top: 22px;
+    gap: 14px;
+  }
+  .info.show { display: flex; }
+  .info img {
+    width: 140px; height: 79px; object-fit: cover;
+    border-radius: 10px; background: var(--card2); flex-shrink: 0;
+  }
+  .info .meta { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .info .meta .title {
+    font-size: 15px; font-weight: 600; line-height: 1.35;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .info .meta .sub { font-size: 13px; color: var(--muted); }
+
+  .section-label { font-size: 13px; color: var(--muted); margin: 24px 0 12px; }
+
+  .quality-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+  }
+  .quality {
+    background: var(--card2);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    text-align: left;
+    color: var(--text);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .quality.selected { border-color: var(--accent); background: rgba(255,59,48,0.12); }
+  .quality .q-name { font-size: 15px; font-weight: 700; }
+  .quality .q-desc { font-size: 12px; color: var(--muted); }
+
+  .btn-download {
+    width: 100%; margin-top: 22px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; border-radius: 14px; padding: 16px; font-size: 16px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+
+  .status {
+    margin-top: 16px; font-size: 14px; text-align: center; min-height: 20px;
+  }
+  .status.error { color: var(--accent2); }
+  .status.ok { color: #34c759; }
+
+  .spinner {
+    width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.4);
+    border-top-color: #fff; border-radius: 50%;
+    display: inline-block; animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .note {
+    max-width: 560px; margin-top: 22px; font-size: 12px; color: var(--muted);
+    line-height: 1.6; text-align: center;
+  }
+</style>
+</head>
+<body>
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none"><rect x="1" y="4" width="22" height="16" rx="4" fill="#ff3b30"/><path d="M10 8.5v7l6-3.5-6-3.5z" fill="#fff"/></svg>
+    YouTube 다운로더
+  </div>
+  <div class="subtitle">링크를 붙여넣고 원하는 용량 또는 MP3를 선택하세요</div>
+
+  <div class="card">
+    <div class="input-row">
+      <input type="text" id="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off" spellcheck="false">
+      <button class="btn-fetch" id="fetchBtn">정보 확인</button>
+    </div>
+
+    <div class="info" id="info">
+      <img id="thumb" alt="thumbnail">
+      <div class="meta">
+        <div class="title" id="vtitle"></div>
+        <div class="sub" id="vsub"></div>
+      </div>
+    </div>
+
+    <div class="section-label">다운로드 옵션</div>
+    <div class="quality-grid" id="qualityGrid">
+      <button class="quality selected" data-q="max">
+        <span class="q-name">최대용량</span>
+        <span class="q-desc">최고 화질 (MP4)</span>
+      </button>
+      <button class="quality" data-q="medium">
+        <span class="q-name">중간용량</span>
+        <span class="q-desc">최대 720p (MP4)</span>
+      </button>
+      <button class="quality" data-q="min">
+        <span class="q-name">최소용량</span>
+        <span class="q-desc">가장 낮은 화질 (MP4)</span>
+      </button>
+      <button class="quality" data-q="mp3">
+        <span class="q-name">MP3</span>
+        <span class="q-desc">오디오만 (192kbps)</span>
+      </button>
+    </div>
+
+    <button class="btn-download" id="downloadBtn">
+      <span id="dlText">다운로드</span>
+    </button>
+
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="note">
+    개인적으로 소유했거나 다운로드 권한이 있는 영상에만 사용하세요.<br>
+    저작권이 있는 콘텐츠의 무단 다운로드는 YouTube 약관 및 법률에 위배될 수 있습니다.
+  </div>
+
+<script>
+  const urlInput   = document.getElementById('url');
+  const fetchBtn   = document.getElementById('fetchBtn');
+  const info       = document.getElementById('info');
+  const thumb      = document.getElementById('thumb');
+  const vtitle     = document.getElementById('vtitle');
+  const vsub       = document.getElementById('vsub');
+  const grid       = document.getElementById('qualityGrid');
+  const downloadBtn= document.getElementById('downloadBtn');
+  const dlText     = document.getElementById('dlText');
+  const statusEl   = document.getElementById('status');
+
+  let selectedQuality = 'max';
+
+  grid.addEventListener('click', (e) => {
+    const btn = e.target.closest('.quality');
+    if (!btn) return;
+    grid.querySelectorAll('.quality').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedQuality = btn.dataset.q;
+  });
+
+  function setStatus(msg, type) {
+    statusEl.textContent = msg || '';
+    statusEl.className = 'status' + (type ? ' ' + type : '');
+  }
+
+  async function fetchInfo() {
+    const url = urlInput.value.trim();
+    if (!url) { setStatus('링크를 입력해 주세요.', 'error'); return; }
+    setStatus('정보를 가져오는 중...', '');
+    fetchBtn.disabled = true;
+    try {
+      const res = await fetch('/api/info', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '정보를 가져오지 못했습니다.');
+      thumb.src = data.thumbnail || '';
+      vtitle.textContent = data.title || '(제목 없음)';
+      vsub.textContent = [data.uploader, data.duration_text].filter(Boolean).join(' · ');
+      info.classList.add('show');
+      setStatus('', '');
+    } catch (err) {
+      info.classList.remove('show');
+      setStatus(err.message, 'error');
+    } finally {
+      fetchBtn.disabled = false;
+    }
+  }
+
+  async function download() {
+    const url = urlInput.value.trim();
+    if (!url) { setStatus('링크를 입력해 주세요.', 'error'); return; }
+
+    downloadBtn.disabled = true;
+    fetchBtn.disabled = true;
+    dlText.innerHTML = '<span class="spinner"></span>&nbsp;준비 중... (수십 초 걸릴 수 있어요)';
+    setStatus('서버에서 영상을 처리하고 있습니다. 잠시만 기다려 주세요.', '');
+
+    try {
+      const res = await fetch('/api/download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, quality: selectedQuality })
+      });
+
+      if (!res.ok) {
+        let msg = '다운로드에 실패했습니다.';
+        try { const j = await res.json(); msg = j.error || msg; } catch (_) {}
+        throw new Error(msg);
+      }
+
+      // 파일명 추출
+      let filename = 'download';
+      const cd = res.headers.get('Content-Disposition') || '';
+      const m = cd.match(/filename\*?=(?:UTF-8'')?["']?([^;"']+)/i);
+      if (m) filename = decodeURIComponent(m[1]);
+
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      const objUrl = URL.createObjectURL(blob);
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objUrl);
+
+      setStatus('다운로드가 시작되었습니다! ✓', 'ok');
+    } catch (err) {
+      setStatus(err.message, 'error');
+    } finally {
+      downloadBtn.disabled = false;
+      fetchBtn.disabled = false;
+      dlText.textContent = '다운로드';
+    }
+  }
+
+  fetchBtn.addEventListener('click', fetchInfo);
+  downloadBtn.addEventListener('click', download);
+  urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') fetchInfo(); });
+</script>
+</body>
+</html>
